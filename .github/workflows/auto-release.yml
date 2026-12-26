@@ -1,66 +1,79 @@
-name: Auto Update Release Notes & JSON from ZIP
+name: Auto Tag & Release from Uploaded ZIP
 
 on:
-  release:
-    types: [published, edited]
+  push:
+    branches: [ "main" ]
+    paths:
+      - '*.zip'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  update-release:
+  auto-tag-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Clone branch main secara langsung
+      - name: Clone branch main & proses file ZIP
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           H_GH="github"
+          H_RAW="raw.githubusercontent"
           EXT="com"
+
           git clone -b main "https://x-access-token:${GH_TOKEN}@${H_GH}.${EXT}/${REPO}.git" repo_work
           cd repo_work
 
-          TAG="${{ github.event.release.tag_name }}"
-          if [ -z "$TAG" ]; then
-            TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          # Cari file .zip yang diunggah di halaman utama
+          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Tidak ada file .zip baru di root branch main."
+            exit 0
           fi
 
-          mkdir -p temp_extract
-          gh release download "$TAG" --repo "$REPO" --pattern "*.zip" -D temp_extract
-          ZIP_FILE=$(ls temp_extract/*.zip | head -n 1)
-          ZIP_NAME=$(basename "$ZIP_FILE")
-
           # Ekstrak module.prop & changelog.md dari dalam ZIP
+          mkdir -p temp_extract
           unzip -o "$ZIP_FILE" "module.prop" -d temp_extract
           VERSION=$(grep '^version=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
           VCODE=$(grep '^versionCode=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
+
           unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "Menggunakan changelog.md yang sudah ada"
           rm -rf temp_extract
 
-          # Update deskripsi GitHub Release dari changelog.md
-          if [ -f changelog.md ]; then
-            gh release edit "$TAG" --repo "$REPO" --notes-file changelog.md
-          fi
+          # Pastikan tag rilis valid (gunakan version dari module.prop)
+          TAG="$VERSION"
+          [ -z "$TAG" ] && TAG="v1.0"
 
-          # Susun update.json dengan URL lengkap
-          H_RAW="raw.githubusercontent"
+          # Hapus rilis/tag lama jika memakai nama tag yang sama agar bisa ditimpa bersih
+          gh release delete "$TAG" --repo "$REPO" --yes --cleanup-tag 2>/dev/null || true
+
+          # Buat Tag & Terbitkan GitHub Release baru beserta file ZIP-nya
+          touch changelog.md
+          gh release create "$TAG" "$ZIP_FILE" \
+            --repo "$REPO" \
+            --target main \
+            --title "Doze Whitelist Cleaner Pro ${TAG}" \
+            --notes-file changelog.md
+
+          # Susun update.json terbaru
           cat << EOF > update.json
           {
             "version": "${VERSION}",
             "versionCode": ${VCODE},
-            "zipUrl": "https://${H_GH}.${EXT}/${REPO}/releases/download/${TAG}/${ZIP_NAME}",
+            "zipUrl": "https://${H_GH}.${EXT}/${REPO}/releases/download/${TAG}/${ZIP_FILE}",
             "changelog": "https://${H_RAW}.${EXT}/${REPO}/main/changelog.md"
           }
           EOF
 
-          # Commit & Push ke branch main
+          # Hapus file .zip mentah dari halaman utama main agar repo tetap rapi, lalu simpan update.json & changelog.md
+          rm -f "$ZIP_FILE"
           MAIL_USER="github-actions[bot]"
           MAIL_HOST="users.noreply.github"
           git config user.name "$MAIL_USER"
           git config user.email "${MAIL_USER}@${MAIL_HOST}.${EXT}"
-          touch changelog.md
-          git add update.json changelog.md
-          git commit -m "Sync changelog & update.json for ${TAG}" || exit 0
+          git add -A
+          git commit -m "Auto-release ${TAG} & update JSON" || exit 0
           git push origin main
+          
