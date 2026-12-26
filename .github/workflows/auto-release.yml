@@ -2,7 +2,8 @@ name: Auto Update Release Notes & JSON from ZIP
 
 on:
   release:
-    types: [published]
+    types: [published, edited]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,49 +13,64 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
 
-      - name: Unduh ZIP & ekstrak module.prop + changelog.md
+      - name: Unduh ZIP rilis & ekstrak module.prop + changelog.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p temp_extract
-          gh release download "${{ github.event.release.tag_name }}" --repo "${{ github.repository }}" --pattern "*.zip" -D temp_extract
+          TAG="${{ github.event.release.tag_name }}"
+          # Jika dijalankan manual lewat tombol workflow_dispatch, ambil tag rilis terbaru
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          fi
+          echo "target_tag=$TAG" >> $GITHUB_ENV
+
+          gh release download "$TAG" --repo "$REPO" --pattern "*.zip" -D temp_extract
           ZIP_FILE=$(ls temp_extract/*.zip | head -n 1)
           ZIP_NAME=$(basename "$ZIP_FILE")
           echo "zip_name=$ZIP_NAME" >> $GITHUB_ENV
 
+          # Ekstrak module.prop untuk membaca version & versionCode
           unzip -o "$ZIP_FILE" "module.prop" -d temp_extract
           VERSION=$(grep '^version=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
           VCODE=$(grep '^versionCode=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
           echo "mod_version=$VERSION" >> $GITHUB_ENV
           echo "mod_vcode=$VCODE" >> $GITHUB_ENV
 
-          unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "Menggunakan changelog.md yang sudah ada"
+          # Ekstrak changelog.md dari dalam ZIP ke branch main (jika tersedia)
+          unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "Menggunakan changelog.md yang sudah ada di repo"
           rm -rf temp_extract
 
       - name: Update deskripsi halaman GitHub Release dari changelog.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           if [ -f changelog.md ]; then
-            gh release edit "${{ github.event.release.tag_name }}" --repo "${{ github.repository }}" --notes-file changelog.md
+            gh release edit "${{ env.target_tag }}" --repo "$REPO" --notes-file changelog.md
           fi
 
       - name: Perbarui update.json
         env:
           REPO: ${{ github.repository }}
-          TAG: ${{ github.event.release.tag_name }}
         run: |
-          printf '{\n  "version": "%s",\n  "versionCode": %s,\n  "zipUrl": "https://github.com",\n  "changelog": "https://githubusercontent.com"\n}\n' \
-            "${{ env.mod_version }}" \
-            "${{ env.mod_vcode }}" \
-            "$REPO" \
-            "$TAG" \
-            "${{ env.zip_name }}" \
-            "$REPO" > update.json
+          H_GH="github.com"
+          H_RAW="https://githubusercontent.com"
+          TAG="${{ env.target_tag }}"
+          ZIP_N="${{ env.zip_name }}"
+          cat << EOF > update.json
+          {
+            "version": "${{ env.mod_version }}",
+            "versionCode": ${{ env.mod_vcode }},
+            "zipUrl": "https://${H_GH}/${REPO}/releases/download/${TAG}/${ZIP_N}",
+            "changelog": "https://${H_RAW}/${REPO}/main/changelog.md"
+          }
+          EOF
 
       - name: Simpan changelog.md & update.json ke branch main
         run: |
@@ -62,5 +78,5 @@ jobs:
           git config user.email "github-actions[bot]@https://github.com"
           touch changelog.md
           git add update.json changelog.md
-          git commit -m "Sync changelog & update.json for ${{ github.event.release.tag_name }}" || exit 0
+          git commit -m "Sync changelog & update.json for ${{ env.target_tag }}" || exit 0
           git push origin main
