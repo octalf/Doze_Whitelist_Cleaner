@@ -45,17 +45,18 @@ jobs:
 
       - name: Perbarui update.json
         run: |
+          GH_HOST="github.com"
+          RAW_HOST="https://githubusercontent.com"
           REPO="${{ github.repository }}"
           TAG="${{ github.event.release.tag_name }}"
           cat << EOF > update.json
           {
             "version": "${{ env.mod_version }}",
             "versionCode": ${{ env.mod_vcode }},
-            "zipUrl": "https://github.com{REPO}/releases/download/${TAG}/${{ env.zip_name }}",
-            "changelog": "https://githubusercontent.com{REPO}/main/changelog.md"
+            "zipUrl": "https://${GH_HOST}/${REPO}/releases/download/${TAG}/${{ env.zip_name }}",
+            "changelog": "https://${RAW_HOST}/${REPO}/main/changelog.md"
           }
           EOF
-
 
       - name: Simpan changelog.md & update.json ke branch main
         run: |
