@@ -1,4 +1,4 @@
-name: Sync Changelog & Update JSON from ZIP Release
+name: Auto Update Release Notes & JSON from ZIP
 
 on:
   release:
@@ -8,7 +8,7 @@ permissions:
   contents: write
 
 jobs:
-  sync-changelog-and-update:
+  update-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout branch main
@@ -16,7 +16,7 @@ jobs:
         with:
           ref: main
 
-      - name: Unduh ZIP & ekstrak hanya changelog.md
+      - name: Unduh ZIP & ekstrak module.prop + changelog.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -26,22 +26,31 @@ jobs:
           ZIP_NAME=$(basename "$ZIP_FILE")
           echo "zip_name=$ZIP_NAME" >> $GITHUB_ENV
 
-          # Ekstrak hanya module.prop (ke folder sementara) untuk dibaca versinya
+          # Ekstrak module.prop untuk dibaca versinya
           unzip -o "$ZIP_FILE" "module.prop" -d temp_extract
-
-          # Ekstrak hanya changelog.md langsung ke branch main (jika ada di dalam ZIP)
-          unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "changelog.md tidak ditemukan di dalam ZIP, melewati..."
-
-      - name: Perbarui update.json dari module.prop
-        run: |
           VERSION=$(grep '^version=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
           VCODE=$(grep '^versionCode=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
+          echo "mod_version=$VERSION" >> $GITHUB_ENV
+          echo "mod_vcode=$VCODE" >> $GITHUB_ENV
+
+          # Ekstrak changelog.md dari dalam ZIP ke branch main (jika ada)
+          unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "Menggunakan changelog.md yang sudah ada di repo"
           rm -rf temp_extract
 
+      - name: Update deskripsi halaman GitHub Release dari changelog.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f changelog.md ]; then
+            gh release edit "${{ github.event.release.tag_name }}" --notes-file changelog.md
+          fi
+
+      - name: Perbarui update.json
+        run: |
           cat << EOF > update.json
           {
-            "version": "$VERSION",
-            "versionCode": $VCODE,
+            "version": "${{ env.mod_version }}",
+            "versionCode": ${{ env.mod_vcode }},
             "zipUrl": "https://github.com{{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/${{ env.zip_name }}",
             "changelog": "https://githubusercontent.com{{ github.repository }}/main/changelog.md"
           }
@@ -51,7 +60,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
+          touch changelog.md
           git add update.json changelog.md
-          git commit -m "Update changelog & update.json for ${{ github.event.release.tag_name }}" || exit 0
+          git commit -m "Sync changelog & update.json for ${{ github.event.release.tag_name }}" || exit 0
           git push origin main
-          
