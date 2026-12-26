@@ -1,0 +1,55 @@
+name: Auto Build & Update JSON
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'module.prop'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Baca versi dari module.prop
+        id: meta
+        run: |
+          VERSION=$(grep '^version=' module.prop | cut -d'=' -f2 | tr -d '\r')
+          VCODE=$(grep '^versionCode=' module.prop | cut -d'=' -f2 | tr -d '\r')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "vcode=$VCODE" >> $GITHUB_OUTPUT
+
+      - name: Kemas modul menjadi ZIP
+        run: |
+          zip -r "Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip" ./* \
+            -x ".git*" ".github*" "README.md" "changelog.md" "update.json"
+
+      - name: Perbarui update.json otomatis
+        run: |
+          cat << EOF > update.json
+          {
+            "version": "${{ steps.meta.outputs.version }}",
+            "versionCode": ${{ steps.meta.outputs.vcode }},
+            "zipUrl": "https://github.com{{ github.repository }}/releases/download/${{ steps.meta.outputs.version }}/Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip",
+            "changelog": "https://githubusercontent.com{{ github.repository }}/main/changelog.md"
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add update.json
+          git commit -m "Auto-update update.json to ${{ steps.meta.outputs.version }}" || exit 0
+          git push
+
+      - name: Terbitkan GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.version }}
+          name: "Doze Whitelist Cleaner Pro ${{ steps.meta.outputs.version }}"
+          body_path: changelog.md
+          files: "Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip"
+          
