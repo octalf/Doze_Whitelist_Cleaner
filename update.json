@@ -1,6 +1,6 @@
 {
-  "version": "v3.0",
-  "versionCode": 30,
+  "version": "v3.2",
+  "versionCode": 32,
   "zipUrl": "https://github.com/octalf/Doze_Whitelist_Cleaner/releases/download/Octalf/Doze_Whitelist_Cleaner_V3.zip",
   "changelog": "https://raw.githubusercontent.com/octalf/Doze_Whitelist_Cleaner/refs/heads/main/changelog.md"
 }
