@@ -1,4 +1,4 @@
-### v3.2 (Terbaru)
+### v3.3 (Terbaru)
 * **Baru:** Pemindaian otomatis berkas XML `allow-in-power-save` dan `allow-in-data-usage-save` di seluruh partisi sistem dengan `mount --bind`.
 * **Baru:** Antarmuka WebUI interaktif dengan tata letak 2 kolom sejajar dan mode perbesar kartu layar penuh.
 * **Baru:** Indikator status visual di deskripsi modul beserta penanda `⚠️ Butuh Reboot` setelah instalasi awal.
