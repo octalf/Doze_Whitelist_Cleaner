@@ -1,55 +1,57 @@
-name: Auto Build & Update JSON
+name: Sync Changelog & Update JSON from ZIP Release
 
 on:
-  push:
-    branches: [ "main" ]
-    paths:
-      - 'module.prop'
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  sync-changelog-and-update:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout branch main
         uses: actions/checkout@v4
+        with:
+          ref: main
 
-      - name: Baca versi dari module.prop
-        id: meta
+      - name: Unduh ZIP & ekstrak hanya changelog.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(grep '^version=' module.prop | cut -d'=' -f2 | tr -d '\r')
-          VCODE=$(grep '^versionCode=' module.prop | cut -d'=' -f2 | tr -d '\r')
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "vcode=$VCODE" >> $GITHUB_OUTPUT
+          mkdir -p temp_extract
+          gh release download "${{ github.event.release.tag_name }}" --pattern "*.zip" -D temp_extract
+          ZIP_FILE=$(ls temp_extract/*.zip | head -n 1)
+          ZIP_NAME=$(basename "$ZIP_FILE")
+          echo "zip_name=$ZIP_NAME" >> $GITHUB_ENV
 
-      - name: Kemas modul menjadi ZIP
-        run: |
-          zip -r "Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip" ./* \
-            -x ".git*" ".github*" "README.md" "changelog.md" "update.json"
+          # Ekstrak hanya module.prop (ke folder sementara) untuk dibaca versinya
+          unzip -o "$ZIP_FILE" "module.prop" -d temp_extract
 
-      - name: Perbarui update.json otomatis
+          # Ekstrak hanya changelog.md langsung ke branch main (jika ada di dalam ZIP)
+          unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "changelog.md tidak ditemukan di dalam ZIP, melewati..."
+
+      - name: Perbarui update.json dari module.prop
         run: |
+          VERSION=$(grep '^version=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
+          VCODE=$(grep '^versionCode=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
+          rm -rf temp_extract
+
           cat << EOF > update.json
           {
-            "version": "${{ steps.meta.outputs.version }}",
-            "versionCode": ${{ steps.meta.outputs.vcode }},
-            "zipUrl": "https://github.com{{ github.repository }}/releases/download/${{ steps.meta.outputs.version }}/Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip",
+            "version": "$VERSION",
+            "versionCode": $VCODE,
+            "zipUrl": "https://github.com{{ github.repository }}/releases/download/${{ github.event.release.tag_name }}/${{ env.zip_name }}",
             "changelog": "https://githubusercontent.com{{ github.repository }}/main/changelog.md"
           }
           EOF
+
+      - name: Simpan changelog.md & update.json ke branch main
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          git add update.json
-          git commit -m "Auto-update update.json to ${{ steps.meta.outputs.version }}" || exit 0
-          git push
-
-      - name: Terbitkan GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.version }}
-          name: "Doze Whitelist Cleaner Pro ${{ steps.meta.outputs.version }}"
-          body_path: changelog.md
-          files: "Doze_Whitelist_Cleaner_${{ steps.meta.outputs.version }}.zip"
+          git add update.json changelog.md
+          git commit -m "Update changelog & update.json for ${{ github.event.release.tag_name }}" || exit 0
+          git push origin main
           
