@@ -1,6 +1,6 @@
 {
   "version": "v3.2",
   "versionCode": 32,
-  "zipUrl": "https://github.com{{ github.repository }}/releases/download/v3.2/Doze_Whitelist_Cleaner_v3.2.zip",
+  "zipUrl": "https://github.com{{ github.repository }}/releases/download/3.2/Doze_Whitelist_Cleaner_V3.2.zip",
   "changelog": "https://githubusercontent.com{{ github.repository }}/main/changelog.md"
 }
