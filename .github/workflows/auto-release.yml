@@ -43,7 +43,7 @@ jobs:
             gh release edit "${{ github.event.release.tag_name }}" --repo "${{ github.repository }}" --notes-file changelog.md
           fi
 
-            - name: Perbarui update.json
+      - name: Perbarui update.json
         run: |
           REPO="${{ github.repository }}"
           TAG="${{ github.event.release.tag_name }}"
