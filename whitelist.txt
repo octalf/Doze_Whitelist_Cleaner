@@ -1,0 +1,18 @@
+# Daftar pengecualian Doze Whitelist Cleaner Pro
+com.android.phone
+com.android.emergency
+com.android.cellbroadcastreceiver
+com.google.android.cellbroadcastreceiver
+com.google.android.gms
+com.android.vending
+com.android.shell
+com.android.systemui
+com.android.deskclock
+com.miui.securitycenter
+com.miui.home
+com.miui.core
+com.omarea.vtools
+com.jamworks.dynamicspot
+com.truecaller
+com.android.providers.downloads
+com.android.providers.contacts
