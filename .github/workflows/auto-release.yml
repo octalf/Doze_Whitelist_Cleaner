@@ -12,70 +12,55 @@ jobs:
   update-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout branch main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Unduh ZIP rilis & ekstrak module.prop + changelog.md
+      - name: Clone branch main secara langsung
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          mkdir -p temp_extract
+          H_GH="github"
+          EXT="com"
+          git clone -b main "https://x-access-token:${GH_TOKEN}@${H_GH}.${EXT}/${REPO}.git" repo_work
+          cd repo_work
+
           TAG="${{ github.event.release.tag_name }}"
           if [ -z "$TAG" ]; then
             TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
           fi
-          echo "target_tag=$TAG" >> $GITHUB_ENV
 
+          mkdir -p temp_extract
           gh release download "$TAG" --repo "$REPO" --pattern "*.zip" -D temp_extract
           ZIP_FILE=$(ls temp_extract/*.zip | head -n 1)
           ZIP_NAME=$(basename "$ZIP_FILE")
-          echo "zip_name=$ZIP_NAME" >> $GITHUB_ENV
 
+          # Ekstrak module.prop & changelog.md dari dalam ZIP
           unzip -o "$ZIP_FILE" "module.prop" -d temp_extract
           VERSION=$(grep '^version=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
           VCODE=$(grep '^versionCode=' temp_extract/module.prop | cut -d'=' -f2 | tr -d '\r')
-          echo "mod_version=$VERSION" >> $GITHUB_ENV
-          echo "mod_vcode=$VCODE" >> $GITHUB_ENV
-
           unzip -o "$ZIP_FILE" "changelog.md" -d . || echo "Menggunakan changelog.md yang sudah ada"
           rm -rf temp_extract
 
-      - name: Update deskripsi halaman GitHub Release dari changelog.md
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
+          # Update deskripsi GitHub Release dari changelog.md
           if [ -f changelog.md ]; then
-            gh release edit "${{ env.target_tag }}" --repo "$REPO" --notes-file changelog.md
+            gh release edit "$TAG" --repo "$REPO" --notes-file changelog.md
           fi
 
-      - name: Perbarui update.json
-        env:
-          REPO: ${{ github.repository }}
-        run: |
-          P1="github"
-          P2="raw.githubusercontent"
-          EXT="com"
-          TAG="${{ env.target_tag }}"
-          ZIP_N="${{ env.zip_name }}"
+          # Susun update.json dengan URL lengkap
+          H_RAW="raw.githubusercontent"
           cat << EOF > update.json
           {
-            "version": "${{ env.mod_version }}",
-            "versionCode": ${{ env.mod_vcode }},
-            "zipUrl": "https://${P1}.${EXT}/${REPO}/releases/download/${TAG}/${ZIP_N}",
-            "changelog": "https://${P2}.${EXT}/${REPO}/main/changelog.md"
+            "version": "${VERSION}",
+            "versionCode": ${VCODE},
+            "zipUrl": "https://${H_GH}.${EXT}/${REPO}/releases/download/${TAG}/${ZIP_NAME}",
+            "changelog": "https://${H_RAW}.${EXT}/${REPO}/main/changelog.md"
           }
           EOF
 
-      - name: Simpan changelog.md & update.json ke branch main
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          # Commit & Push ke branch main
+          MAIL_USER="github-actions[bot]"
+          MAIL_HOST="users.noreply.github"
+          git config user.name "$MAIL_USER"
+          git config user.email "${MAIL_USER}@${MAIL_HOST}.${EXT}"
           touch changelog.md
           git add update.json changelog.md
-          git commit -m "Sync changelog & update.json for ${{ env.target_tag }}" || exit 0
+          git commit -m "Sync changelog & update.json for ${TAG}" || exit 0
           git push origin main
-          
