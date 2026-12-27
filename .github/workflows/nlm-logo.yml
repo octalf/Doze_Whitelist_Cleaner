@@ -101,3 +101,9 @@ jobs:
           git add webroot/ META-INF/com/google/android/NLM.txt
           git commit -m "Sync: update webroot/logo.png & NLM.txt (${{ steps.get_tag.outputs.tag }})" || exit 0
           git push origin main
+
+      - name: Sinkronkan ke Google Docs (Webhook)
+        if: success()
+        run: |
+          curl -s -L -X POST "${{ secrets.WEB_HOOK_URL }}"
+          
