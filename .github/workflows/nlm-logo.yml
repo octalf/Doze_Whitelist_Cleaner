@@ -1,0 +1,92 @@
+name: Update NLM.txt dan Konversi Logo PNG
+
+on:
+  release:
+    types: [published] # Otomatis berjalan saat rilis baru dipublikasikan
+  workflow_dispatch:   # Bisa dijalankan manual kapan saja lewat tab Actions
+
+permissions:
+  contents: write
+
+jobs:
+  sync-nlm-and-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Tentukan tag rilis target
+        id: get_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" == "release" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> $GITHUB_OUTPUT
+          else
+            LATEST_TAG=$(gh release view --json tagName -q ".tagName")
+            echo "tag=$LATEST_TAG" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Unduh dan ekstrak ZIP rilis
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ steps.get_tag.outputs.tag }}" --pattern "*.zip" --dir temp_zip
+          unzip -o temp_zip/*.zip -d extracted_files
+          rm -rf temp_zip
+
+      - name: Ekstrak, perkecil resolusi, dan kompres logo ke PNG (Anti-Kompres Ulang)
+        run: |
+          mkdir -p webroot
+          pip install -q pillow
+          LOGO_SRC=$(find extracted_files -type f -iname "logo*" | head -n 1)
+          [ -z "$LOGO_SRC" ] && [ -f "webroot/logo" ] && LOGO_SRC="webroot/logo"
+          [ -z "$LOGO_SRC" ] && [ -f "webroot/logo.png" ] && LOGO_SRC="webroot/logo.png"
+
+          if [ -n "$LOGO_SRC" ]; then
+            python3 -c "
+          from PIL import Image
+          img = Image.open('$LOGO_SRC')
+          if img.width > 128 or img.height > 128 or '$LOGO_SRC' != 'webroot/logo.png':
+              img = img.convert('RGBA')
+              img.thumbnail((128, 128), Image.Resampling.LANCZOS)
+              img = img.quantize(colors=64, method=Image.Quantize.FASTOCTREE)
+              img.save('webroot/logo.png', 'PNG', optimize=True)
+              print('Logo dikompres ke 128x128.')
+          else:
+              print('Logo sudah terkompres (<=128px), melewati kompresi ulang.')
+          "
+            rm -f webroot/logo
+          fi
+
+      - name: Gabungkan semua file teks/skrip ke NLM.txt
+        run: |
+          output="NLM.txt"
+          echo "=== RELEASE DUMP: ${{ steps.get_tag.outputs.tag }} ===" > "$output"
+          find extracted_files -type f | sort | while read -r file; do
+            if grep -Iq . "$file"; then
+              echo -e "\n\n========================================" >> "$output"
+              echo "FILE: ${file#extracted_files/}" >> "$output"
+              echo "========================================" >> "$output"
+              cat "$file" >> "$output"
+            fi
+          done
+
+      - name: Lampirkan NLM.txt dan logo.png ke halaman Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.get_tag.outputs.tag }}" NLM.txt --clobber
+          [ -f "webroot/logo.png" ] && gh release upload "${{ steps.get_tag.outputs.tag }}" webroot/logo.png --clobber
+
+      - name: Bersihkan file sementara dan Push ke repo
+        run: |
+          rm -rf extracted_files
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add webroot/ NLM.txt
+          git commit -m "Sync: update NLM.txt & webroot/logo.png (${{ steps.get_tag.outputs.tag }})" || exit 0
+          git push origin main
+          
