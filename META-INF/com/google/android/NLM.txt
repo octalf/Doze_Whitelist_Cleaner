@@ -647,3 +647,11 @@ com.jamworks.dynamicspot
 com.truecaller
 com.android.providers.downloads
 com.android.providers.contacts
+
+
+========================================
+FILE: webroot/logo
+========================================
+Path dalam ZIP Modul : webroot/logo
+Path di Repositori   : webroot/logo.png
+Tautan Gambar Raw    : https://raw.githubusercontent.com/octalf/Doze_Whitelist_Cleaner/main/webroot/logo.png
