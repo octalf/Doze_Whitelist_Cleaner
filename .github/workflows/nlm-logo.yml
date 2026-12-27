@@ -74,19 +74,18 @@ jobs:
             fi
           done
 
-      - name: Lampirkan NLM.txt dan logo.png ke halaman Release
+      - name: Lampirkan NLM.txt ke halaman Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ steps.get_tag.outputs.tag }}" NLM.txt --clobber
-          [ -f "webroot/logo.png" ] && gh release upload "${{ steps.get_tag.outputs.tag }}" webroot/logo.png --clobber
 
       - name: Bersihkan file sementara dan Push ke repo
         run: |
-          rm -rf extracted_files
+          rm -rf extracted_files NLM.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add webroot/ NLM.txt
-          git commit -m "Sync: update NLM.txt & webroot/logo.png (${{ steps.get_tag.outputs.tag }})" || exit 0
+          git add webroot/
+          git commit -m "Sync: update webroot/logo.png (${{ steps.get_tag.outputs.tag }})" || exit 0
           git push origin main
-          
+
