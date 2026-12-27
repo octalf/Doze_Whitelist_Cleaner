@@ -74,15 +74,9 @@ jobs:
             fi
           done
 
-      - name: Lampirkan NLM.txt ke halaman Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "${{ steps.get_tag.outputs.tag }}" NLM.txt --clobber
-
       - name: Bersihkan file sementara dan Push ke repo
         run: |
-          rm -rf extracted_files NLM.txt
+          rm -rf extracted_files
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@https://github.com"
           git add webroot/
