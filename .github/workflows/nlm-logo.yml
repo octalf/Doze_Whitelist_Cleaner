@@ -105,5 +105,5 @@ jobs:
       - name: Sinkronkan ke Google Docs (Webhook)
         if: success()
         run: |
-          curl -s -L -X POST "${{ secrets.WEB_HOOK_URL }}"
+          curl -s -L -X POST "${{ secrets.GAS_WEBHOOK_URL }}"
           
