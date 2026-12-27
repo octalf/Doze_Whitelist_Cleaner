@@ -1,0 +1,56 @@
+name: Lampirkan NLM.txt ke Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch: # Menambahkan tombol Run workflow manual
+
+permissions:
+  contents: write
+
+jobs:
+  attach-txt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode rilis
+        uses: actions/checkout@v4
+
+      - name: Tentukan tag rilis target
+        id: get_tag
+        run: |
+          if [ "${{ github.event_name }}" == "release" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> $GITHUB_OUTPUT
+          else
+            # Jika dijalankan manual, ambil tag dari rilis terbaru (Latest)
+            LATEST_TAG=$(gh release view --json tagName -q ".tagName")
+            echo "tag=$LATEST_TAG" >> $GITHUB_OUTPUT
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Unduh asset ZIP dari release target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ steps.get_tag.outputs.tag }}" --pattern "*.zip" --dir temp_zip
+          unzip -o temp_zip/*.zip -d extracted_files
+
+      - name: Gabungkan isi ZIP menjadi NLM.txt
+        run: |
+          output="NLM.txt"
+          echo "=== RELEASE DUMP: ${{ steps.get_tag.outputs.tag }} ===" > "$output"
+          find extracted_files -type f | sort | while read -r file; do
+            if grep -Iq . "$file"; then
+              echo -e "\n\n========================================" >> "$output"
+              echo "FILE: ${file#extracted_files/}" >> "$output"
+              echo "========================================" >> "$output"
+              cat "$file" >> "$output"
+            fi
+          done
+
+      - name: Upload NLM.txt ke halaman Release yang sama
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.get_tag.outputs.tag }}" NLM.txt --clobber
+          
