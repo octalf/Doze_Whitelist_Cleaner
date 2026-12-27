@@ -17,13 +17,13 @@ jobs:
       - name: Convert existing webroot/logo to PNG
         run: |
           if [ -f "webroot/logo" ]; then
-            ffmpeg -y -i webroot/logo webroot/logo.png
+            pip install -q pillow
+            python3 -c 'from PIL import Image; Image.open("webroot/logo").convert("RGBA").save("webroot/logo.png", "PNG")'
             rm -f webroot/logo
             echo "Berhasil mengonversi webroot/logo menjadi webroot/logo.png"
           else
             echo "File webroot/logo tidak ditemukan."
           fi
-
 
       - name: Commit and push logo
         run: |
