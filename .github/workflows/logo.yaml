@@ -14,25 +14,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ImageMagick
-        run: sudo apt-get update && sudo apt-get install -y imagemagick
-
       - name: Extract and convert logo
         run: |
           mkdir -p webroot
-          ZIP_FILE=$(ls -t *.zip 2>/dev/null | head -n 1)
-          unzip -p "$ZIP_FILE" "webroot/logo" > webroot/logo.tmp 2>/dev/null || unzip -p "$ZIP_FILE" "*logo*" > webroot/logo.tmp 2>/dev/null || true
+          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" -print -quit)
+          if [ -n "$ZIP_FILE" ]; then
+            unzip -p "$ZIP_FILE" "webroot/logo" > webroot/logo.tmp 2>/dev/null || unzip -p "$ZIP_FILE" "*logo*" > webroot/logo.tmp 2>/dev/null || true
+          fi
           if [ -s webroot/logo.tmp ]; then
             convert webroot/logo.tmp PNG32:webroot/logo.png
             rm -f webroot/logo.tmp webroot/logo
           else
             rm -f webroot/logo.tmp
-            echo "Using existing logo"
+            echo "No new logo extracted; skipping conversion"
           fi
 
       - name: Commit and push logo
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
-          git add webroot/logo.png
-          git diff --cached --quiet || (git commit -m "Update logo.png" && git push)
+          if [ -f webroot/logo.png ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@https://github.com"
+            git add webroot/logo.png
+            git diff --cached --quiet || (git commit -m "Update logo.png" && git push)
+          else
+            echo "webroot/logo.png does not exist; nothing to commit"
+          fi
