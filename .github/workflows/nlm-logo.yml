@@ -105,7 +105,7 @@ jobs:
       - name: Sinkronkan ke Google Docs (Webhook)
         if: success()
         run: |
-          RESPONSE=$(curl -s -L --post301 --post302 --post303 -d "" "${{ secrets.GAS_WEBHOOK_URL }}")
+          RESPONSE=$(curl -s -L "${{ secrets.GAS_WEBHOOK_URL }}")
           echo "Respons Webhook: $RESPONSE"
           if [ "$RESPONSE" != "Synced OK" ]; then
             echo "Peringatan: Webhook gagal atau Unauthorized!"
