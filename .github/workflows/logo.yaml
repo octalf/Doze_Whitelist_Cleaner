@@ -1,0 +1,10 @@
+          mkdir -p webroot
+          unzip -p "$ZIP_FILE" "webroot/logo" > webroot/logo.tmp 2>/dev/null || unzip -p "$ZIP_FILE" "*logo*" > webroot/logo.tmp 2>/dev/null || true
+          if [ -s webroot/logo.tmp ]; then
+            convert webroot/logo.tmp PNG32:webroot/logo.png
+            rm -f webroot/logo.tmp webroot/logo
+          else
+            rm -f webroot/logo.tmp
+            echo "Menggunakan logo yang sudah ada"
+          fi
+          
