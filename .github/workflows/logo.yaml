@@ -14,28 +14,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and convert logo
+      - name: Convert existing webroot/logo to PNG
         run: |
-          mkdir -p webroot
-          ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" -print -quit)
-          if [ -n "$ZIP_FILE" ]; then
-            unzip -p "$ZIP_FILE" "webroot/logo" > webroot/logo.tmp 2>/dev/null || unzip -p "$ZIP_FILE" "*logo*" > webroot/logo.tmp 2>/dev/null || true
-          fi
-          if [ -s webroot/logo.tmp ]; then
-            convert webroot/logo.tmp PNG32:webroot/logo.png
-            rm -f webroot/logo.tmp webroot/logo
+          if [ -f "webroot/logo" ]; then
+            convert webroot/logo PNG32:webroot/logo.png
+            rm -f webroot/logo
+            echo "Berhasil mengonversi webroot/logo menjadi webroot/logo.png"
           else
-            rm -f webroot/logo.tmp
-            echo "No new logo extracted; skipping conversion"
+            echo "File webroot/logo tidak ditemukan."
           fi
 
       - name: Commit and push logo
         run: |
-          if [ -f webroot/logo.png ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@https://github.com"
-            git add webroot/logo.png
-            git diff --cached --quiet || (git commit -m "Update logo.png" && git push)
-          else
-            echo "webroot/logo.png does not exist; nothing to commit"
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add webroot/
+          git commit -m "Convert webroot/logo to valid PNG" || exit 0
+          git push
