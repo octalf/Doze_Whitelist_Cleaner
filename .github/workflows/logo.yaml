@@ -1,3 +1,21 @@
+name: Extract and Convert Logo
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  process-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
+      - name: Extract and convert logo
+        run: |
           mkdir -p webroot
           unzip -p "$ZIP_FILE" "webroot/logo" > webroot/logo.tmp 2>/dev/null || unzip -p "$ZIP_FILE" "*logo*" > webroot/logo.tmp 2>/dev/null || true
           if [ -s webroot/logo.tmp ]; then
@@ -7,4 +25,3 @@
             rm -f webroot/logo.tmp
             echo "Menggunakan logo yang sudah ada"
           fi
-          
