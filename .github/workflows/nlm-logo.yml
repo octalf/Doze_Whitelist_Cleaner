@@ -62,7 +62,12 @@ jobs:
           fi
 
       - name: Gabungkan semua file teks/skrip ke NLM.txt
+        env:
+          REPO: ${{ github.repository }}
         run: |
+          H_RAW="raw.githubusercontent"
+          EXT="com"
+          mkdir -p META-INF/com/google/android
           output="META-INF/com/google/android/NLM.txt"
           echo "=== RELEASE DUMP: ${{ steps.get_tag.outputs.tag }} ===" > "$output"
           find extracted_files -type f | sort | while read -r file; do
@@ -73,21 +78,26 @@ jobs:
               cat "$file" >> "$output"
             fi
           done
-          cat << EOF >> NLM.txt
-          ========================================
-          FILE: webroot/logo
-          ========================================
-          Path dalam ZIP Modul : webroot/logo
-          Path di Repositori   : webroot/logo.png
-          Tautan Gambar Raw    : https://githubusercontent.com{{ github.repository }}/refs/heads/main/webroot/logo.png
-          EOF
+
+          {
+            echo ""
+            echo ""
+            echo "========================================"
+            echo "FILE: webroot/logo"
+            echo "========================================"
+            echo "Path dalam ZIP Modul : webroot/logo"
+            echo "Path di Repositori   : webroot/logo.png"
+            echo "Tautan Gambar Raw    : https://${H_RAW}.${EXT}/${REPO}/main/webroot/logo.png"
+          } >> "$output"
 
       - name: Bersihkan file sementara dan Push ke repo
         run: |
           rm -rf extracted_files
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          EXT="com"
+          MAIL_USER="github-actions[bot]"
+          MAIL_HOST="users.noreply.github"
+          git config user.name "$MAIL_USER"
+          git config user.email "${MAIL_USER}@${MAIL_HOST}.${EXT}"
           git add webroot/ META-INF/com/google/android/NLM.txt
-          git commit -m "Sync: update webroot/logo.png (${{ steps.get_tag.outputs.tag }})" || exit 0
+          git commit -m "Sync: update webroot/logo.png & NLM.txt (${{ steps.get_tag.outputs.tag }})" || exit 0
           git push origin main
-
