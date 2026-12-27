@@ -73,6 +73,14 @@ jobs:
               cat "$file" >> "$output"
             fi
           done
+          cat << EOF >> NLM.txt
+          ========================================
+          FILE: webroot/logo
+          ========================================
+          Path dalam ZIP Modul : webroot/logo
+          Path di Repositori   : webroot/logo.png
+          Tautan Gambar Raw    : https://githubusercontent.com{{ github.repository }}/refs/heads/main/webroot/logo.png
+          EOF
 
       - name: Bersihkan file sementara dan Push ke repo
         run: |
